@@ -144,13 +144,14 @@ html,body{height:auto;background:#fff}
 <div class="btns"><button type="button" class="act" id="home">Back to the farm</button><button type="button" class="act" id="all">Whole area</button></div>
 
 <h2>Print a grid sheet</h2>
-<p class="hint">The yellow box is the area to print; drag its corners or middle handle, or draw a new one. The bright outline shows exactly what fits on the sheet.</p>
+<p class="hint">The yellow box is exactly what prints. Drag a corner to change the scale (the box keeps the paper's shape), drag the middle handle to move it, or draw a new area and the layout follows its shape.</p>
 <div class="btns"><button type="button" class="act" id="p-draw" aria-pressed="false">Draw a new area</button><button type="button" class="act" id="p-view">Use this view</button></div>
 <div class="pgrid">
 <label for="p-paper">Paper<select id="p-paper"><option value="letter">Letter 8.5×11 in</option><option value="legal">Legal 8.5×14 in</option><option value="tabloid">Tabloid 11×17 in</option><option value="a4">A4</option><option value="a3">A3</option></select></label>
-<label for="p-orient">Layout<select id="p-orient"><option value="a">Best fit</option><option value="p">Portrait</option><option value="l">Landscape</option></select></label>
-<label for="p-scale">Scale<select id="p-scale"><option value="fit">Fit the box</option><option value="2500">1:2,500</option><option value="5000">1:5,000</option><option value="10000">1:10,000</option><option value="15000">1:15,000</option></select></label>
-<label for="p-photo">Photo<select id="p-photo"><option value="normal">Full colour</option><option value="faded">Faded, to write on</option><option value="none">No photo</option></select></label>
+<label for="p-orient">Layout<select id="p-orient"><option value="p">Portrait</option><option value="l">Landscape</option></select></label>
+<label for="p-scale" class="full">Scale<select id="p-scale"><option value="custom" id="p-sc-c">Set by the box</option><option value="2500">1:2,500</option><option value="5000">1:5,000</option><option value="10000">1:10,000</option><option value="15000">1:15,000</option></select></label>
+<label for="p-ink">Colour<select id="p-ink"><option value="bw">Black and white</option><option value="color">Colour</option></select></label>
+<label for="p-photo">Photo<select id="p-photo"><option value="normal">Full strength</option><option value="faded">Faded, to write on</option><option value="none">No photo</option></select></label>
 <label for="p-title" class="full">Title on the sheet<input type="text" id="p-title" value="Hannan Healthy Foods Farm" maxlength="60"></label>
 </div>
 <label class="chk" for="p-show"><input type="checkbox" id="p-show" checked> Show the print box on the map</label>
@@ -161,7 +162,7 @@ html,body{height:auto;background:#fff}
 <h2>Grid and labels</h2>
 <p class="hint">These set the grid on the map and on printed sheets.</p>
 <div class="pgrid">
-<label for="g-sp">Grid spacing<select id="g-sp"><option value="1000">1 km</option><option value="500">500 m</option><option value="200">200 m</option><option value="100">100 m</option><option value="50">50 m</option></select></label>
+<label for="g-sp">Grid spacing<select id="g-sp"><option value="1000">1 km</option><option value="500">500 m</option><option value="200">200 m</option><option value="100">100 m</option><option value="50">50 m</option><option value="20">20 m</option><option value="10">10 m</option></select></label>
 <label for="g-fmt">Label style<select id="g-fmt"><option value="ref">Grid ref (091)</option><option value="short">Short local (91)</option><option value="full">Full metres (309100)</option><option value="km">Kilometres (309.1)</option></select></label>
 <label for="g-size">Label size on print<select id="g-size"><option value="0.8">Small</option><option value="1">Medium</option><option value="1.3">Large</option></select></label>
 </div>
@@ -317,16 +318,18 @@ const gLines=(grp,sp,skipKm,st)=>{const S=250;
  for(let e=Math.ceil(EXT.e0/sp)*sp;e<=EXT.e1;e+=sp){if(skipKm&&e%1000===0)continue;const pts=[];for(let n=EXT.n0;n<EXT.n1+S;n+=S)pts.push(fromUTM(e,Math.min(n,EXT.n1)));L.polyline(pts,Object.assign({renderer:R,interactive:false},st)).addTo(grp);}
  for(let n=Math.ceil(EXT.n0/sp)*sp;n<=EXT.n1;n+=sp){if(skipKm&&n%1000===0)continue;const pts=[];for(let e=EXT.e0;e<EXT.e1+S;e+=S)pts.push(fromUTM(Math.min(e,EXT.e1),n));L.polyline(pts,Object.assign({renderer:R,interactive:false},st)).addTo(grp);}};
 gLines(G.grid,1000,false,{color:'#0b0f0c',weight:3.4,opacity:.4});gLines(G.grid,1000,false,{color:'#fff',weight:1.5,opacity:.9});
-const buildMinor=()=>{G.gridMinor.clearLayers();if(GS.sp<1000)gLines(G.gridMinor,GS.sp,true,{color:'#fff',weight:.9,opacity:.55});};
-buildMinor();
-const minorOn=()=>on.utm&&GS.sp<1000&&GS.sp/mpp()>=22;
+const LADDER=[10,20,50,100,200,500],minorCache={};
+const minorGrp=s=>minorCache[s]||(minorCache[s]=(()=>{const g=L.layerGroup();gLines(g,s,true,{color:'#fff',weight:s<50?.7:.9,opacity:s<50?.45:.55});return g;})());
+const effSp=()=>{if(GS.sp>=1000)return 0;const m=mpp();for(const s of LADDER)if(s>=GS.sp&&s%GS.sp===0&&s/m>=22)return s;return 0;};
+let curSp=-1;
+const setMinor=()=>{const s=on.utm?effSp():0;if(s===curSp)return false;curSp=s;G.gridMinor.clearLayers();if(s)G.gridMinor.addLayer(minorGrp(s));return true;};
 const ulab=document.createElement('div');ulab.className='ulab';map.getContainer().appendChild(ulab);
 const xh=document.createElement('div');xh.className='xh';map.getContainer().appendChild(xh);
 const pHTML=v=>{const p=parts(v);return `${p[0]?`<i>${p[0]}</i>`:''}<b>${p[1]}</b>${p[2]}`;};
 let zooming=false;
 const drawLabels=()=>{
  if(!on.utm||zooming){ulab.innerHTML='';return;}
- const sz=map.getSize(),m=mpp(),vis=minorOn()?GS.sp:1000,minPx={ref:44,short:34,km:64,full:88}[GS.fmt];
+ const sz=map.getSize(),m=mpp(),vis=curSp||1000,minPx={ref:44,short:34,km:64,full:88}[GS.fmt];
  let ls=10000;for(const c of [vis,vis*2,vis*5,vis*10,1000,2000,5000])if(c>=vis&&c%vis===0&&c/m>=minPx){ls=c;break;}
  let h='';
  for(const top of [true,false]){let prev=null;const len=top?sz.x:sz.y;
@@ -359,49 +362,18 @@ map.getContainer().addEventListener('click',e=>{const b=e.target.closest('[data-
  const t=b.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{b.textContent='Copied';},()=>{b.textContent='Copy blocked: select the heading text';});});
 
 /* ---------- layer sync ---------- */
-let minorWas=null;
 const sync=()=>{for(const k of ORDER)map.removeLayer(G[k]);map.removeLayer(landLbl);
- minorWas=minorOn();
- for(const k of ORDER){const show=k==='gridMinor'?minorWas:k==='grid'?on.utm:on[k];if(show)G[k].addTo(map);}
+ setMinor();
+ for(const k of ORDER){const show=k==='gridMinor'?curSp>0:k==='grid'?on.utm:on[k];if(show)G[k].addTo(map);}
  if(on.land)landLbl.addTo(map);
  ro.getContainer().style.display=on.utm?'':'none';xh.style.display=on.utm&&!hover?'block':'none';
  drawLabels();save();};
-map.on('zoomend',()=>{zooming=false;map.getContainer().classList.toggle('zlo',map.getZoom()<16);if(minorOn()!==minorWas)sync();else drawLabels();});
+map.on('zoomend',()=>{zooming=false;map.getContainer().classList.toggle('zlo',map.getZoom()<16);if(setMinor())sync();else drawLabels();});
 $('legend').addEventListener('change',e=>{const k=e.target.dataset.k;if(k){on[k]=e.target.checked;sync();}});
 const dim=$('dim');
 const setDim=()=>{map.getPane('tilePane').style.filter=dim.value<100?`brightness(${dim.value}%)`:'';$('dimv').textContent=dim.value+'%';};
 if(saved.dim)dim.value=saved.dim;
 dim.addEventListener('input',()=>{setDim();save();});
-
-/* ---------- print area selection ---------- */
-const sel0=(()=>{const a=fromUTM(FE-450,FN-350),b=fromUTM(FE+450,FN+350);return L.latLngBounds([a,b]);})();
-let sel=saved.sel?L.latLngBounds(saved.sel):sel0;
-const selRect=L.rectangle(sel,{pane:'mask',color:'#ffd84d',weight:2.5,dashArray:'8 6',fill:false,interactive:false});
-const sheetMask=L.polygon([[[0,0]]],{pane:'mask',stroke:false,fillColor:'#081009',fillOpacity:.38,interactive:false});
-const sheetLine=L.polygon([[0,0]],{pane:'mask',fill:false,color:'#fff',weight:2.5,interactive:false});
-const corners=b=>[b.getSouthWest(),b.getNorthWest(),b.getNorthEast(),b.getSouthEast()];
-const HC=[0,1,2,3].map(()=>L.marker([0,0],{icon:L.divIcon({className:'hdl',iconSize:[20,20]}),draggable:true,keyboard:false,zIndexOffset:2000,title:'Drag to resize the print box'}));
-const HM=L.marker([0,0],{icon:L.divIcon({className:'hdl mv',iconSize:[34,34],html:'<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1l3 3h-2v6h6V8l3 3-3 3v-2h-6v6h2l-3 3-3-3h2v-6H4v2l-3-3 3-3v2h6V4H8z" fill="#14211a"/></svg>'}),draggable:true,keyboard:false,zIndexOffset:2001,title:'Drag to move the print box'});
-const placeH=skip=>{corners(sel).forEach((p,i)=>{if(HC[i]!==skip)HC[i].setLatLng(p);});if(HM!==skip)HM.setLatLng(sel.getCenter());};
-HC.forEach((h,i)=>{h.on('drag',()=>{const opp=corners(sel)[(i+2)%4];sel=L.latLngBounds(h.getLatLng(),opp);placeH(h);upd();}).on('dragend',()=>{placeH();upd();save();});});
-let mv0=null;
-HM.on('dragstart',()=>{mv0={c:sel.getCenter(),b:sel};}).on('drag',()=>{const p=HM.getLatLng(),dy=p.lat-mv0.c.lat,dx=p.lng-mv0.c.lng;sel=L.latLngBounds([mv0.b.getSouth()+dy,mv0.b.getWest()+dx],[mv0.b.getNorth()+dy,mv0.b.getEast()+dx]);placeH(HM);upd();}).on('dragend',()=>{placeH();upd();save();});
-const showSel=()=>{const v=$('p-show').checked;for(const l of [selRect,sheetMask,sheetLine,HM,...HC])v?l.addTo(map):map.removeLayer(l);};
-
-/* draw a new box */
-let drawing=false,dStart=null;const mc=map.getContainer();
-const endDraw=()=>{drawing=false;dStart=null;mc.classList.remove('drawing');mc.style.touchAction='';map.dragging.enable();map.touchZoom.enable();map.doubleClickZoom.enable();$('p-draw').setAttribute('aria-pressed','false');$('p-draw').textContent='Draw a new area';};
-$('p-draw').addEventListener('click',()=>{if(drawing){endDraw();msg('p-msg','');return;}
- drawing=true;mc.classList.add('drawing');mc.style.touchAction='none';map.dragging.disable();map.touchZoom.disable();map.doubleClickZoom.disable();map.closePopup();
- $('p-draw').setAttribute('aria-pressed','true');$('p-draw').textContent='Cancel drawing';if(!$('p-show').checked){$('p-show').checked=true;showSel();}
- msg('p-msg','Drag across the map to draw the area to print.');
- if(innerWidth<=760)$('map').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});});
-mc.addEventListener('pointerdown',e=>{if(!drawing||e.target.closest('.leaflet-control'))return;e.preventDefault();e.stopPropagation();dStart=map.mouseEventToLatLng(e);try{mc.setPointerCapture(e.pointerId);}catch(x){}},true);
-mc.addEventListener('pointermove',e=>{if(!drawing||!dStart)return;sel=L.latLngBounds(dStart,map.mouseEventToLatLng(e));placeH();upd();},true);
-mc.addEventListener('pointerup',e=>{if(!drawing||!dStart)return;const b=L.latLngBounds(dStart,map.mouseEventToLatLng(e));drewAt=Date.now();
- if(hv([b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()])<40){msg('p-msg','That box was too small; drag farther.');dStart=null;return;}
- sel=b;endDraw();placeH();upd();save();msg('p-msg','');},true);
-$('p-view').addEventListener('click',()=>{sel=map.getBounds().pad(-.08);if(!$('p-show').checked){$('p-show').checked=true;showSel();}placeH();upd();save();});
 
 /* ---------- sheet geometry ---------- */
 const PAPER={letter:[8.5,11,'Letter'],legal:[8.5,14,'Legal'],tabloid:[11,17,'Tabloid'],a4:[8.27,11.69,'A4'],a3:[11.69,16.54,'A3']};
@@ -411,31 +383,69 @@ const pW=(p,m,g=mctx)=>{let w=0;if(p[0]){g.font=FT.lead(m);w+=g.measureText(p[0]
 const lay=(paper,land)=>{const [a,b,nm]=PAPER[paper]||PAPER.letter,W=land?b:a,H=land?a:b,m=.35,title=.62,gap=.14,foot=land?1.42:1.7;
  const lw=Math.max(pW(parts(4697300),GS.size),pW(parts(4697000),GS.size)),cLR=(lw+34)/DPI,cTB=(30*GS.size+36)/DPI;
  return {W,H,nm,land,m,cLR,cTB,mapX:m+cLR,mapY:m+title+cTB,mapW:W-2*m-2*cLR,mapH:H-2*m-title-2*cTB-gap-foot,footY:H-m-foot};};
-const niceUp=s=>{const q=s<=2000?100:s<=10000?250:s<=50000?1000:5000;return Math.max(1000,Math.ceil(s/q)*q);};
-const geom=()=>{
- const cs=corners(sel).map(p=>toUTM(p.lat,p.lng)),e0=Math.min(...cs.map(c=>c[0])),e1=Math.max(...cs.map(c=>c[0])),n0=Math.min(...cs.map(c=>c[1])),n1=Math.max(...cs.map(c=>c[1]));
- const gw=e1-e0,gh=n1-n0,o=$('p-orient').value,paper=$('p-paper').value;
- const opts=(o==='a'?[false,true]:[o==='l']).map(land=>{const S=lay(paper,land);return {S,fit:niceUp(Math.max(gw*1.04/(S.mapW*.0254),gh*1.04/(S.mapH*.0254)))};});
- const best=opts.reduce((a,b)=>b.fit<a.fit?b:a),sv=$('p-scale').value,scale=sv==='fit'?best.fit:+sv,S=best.S;
- const Wm=S.mapW*.0254*scale,Hm=S.mapH*.0254*scale;
- return {S,scale,Ec:(e0+e1)/2,Nc:(n0+n1)/2,Wm,Hm,fits:gw<=Wm+1&&gh<=Hm+1};};
 function msg(id,t){$(id).textContent=t;}
+const printSp=scale=>{const k=DPI/(.0254*scale);for(const s of [...LADDER,1000])if(s>=GS.sp&&s%GS.sp===0&&s*k>=12)return s;return 1000;};
+const PRESETS=[2500,5000,10000,15000];
+const snapSc=(s,up)=>{s=Math.min(25000,Math.max(1000,s));for(const p of PRESETS)if(Math.abs(s-p)/p<.03)return p;const q=s<5000?50:s<20000?100:500;return (up?Math.ceil(s/q):Math.round(s/q))*q;};
+const PS=Object.assign({paper:'letter',orient:'p',ink:'bw',photo:'normal',show:true,title:'Hannan Healthy Foods Farm'},saved.ps||{});
+$('p-paper').value=PS.paper;$('p-orient').value=PS.orient==='l'?'l':'p';$('p-ink').value=PS.ink==='color'?'color':'bw';$('p-photo').value=PS.photo;$('p-show').checked=PS.show;$('p-title').value=PS.title;
+const sheetLay=()=>lay($('p-paper').value,$('p-orient').value==='l');
+
+/* ---------- the print box: exactly the sheet's map area, grid north up ---------- */
+const llC=b=>[b.getSouthWest(),b.getNorthWest(),b.getNorthEast(),b.getSouthEast()].map(p=>toUTM(p.lat,p.lng));
+const fitBox=(cs,inside)=>{const es=cs.map(c=>c[0]),ns=cs.map(c=>c[1]),e0=Math.min(...es),e1=Math.max(...es),n0=Math.min(...ns),n1=Math.max(...ns),gw=e1-e0,gh=Math.max(n1-n0,1),paper=$('p-paper').value;
+ const P=lay(paper,false),Ls=lay(paper,true),r=gw/gh,land=Math.abs(Math.log(r/(Ls.mapW/Ls.mapH)))<Math.abs(Math.log(r/(P.mapW/P.mapH)));
+ $('p-orient').value=land?'l':'p';const S=land?Ls:P,a=S.mapW/S.mapH,w=inside?Math.min(gw,gh*a):Math.max(gw,gh*a);
+ return {E:(e0+e1)/2,N:(n0+n1)/2,scale:snapSc(w/(S.mapW*.0254),!inside)};};
+let box=saved.box&&isFinite(saved.box.E)&&isFinite(saved.box.N)&&saved.box.scale>=1000?{E:saved.box.E,N:saved.box.N,scale:saved.box.scale}
+ :saved.sel?fitBox(llC(L.latLngBounds(saved.sel)),false):{E:FE,N:FN,scale:5000};
+const foot=()=>{const S=sheetLay(),W=S.mapW*.0254*box.scale,H=S.mapH*.0254*box.scale;return {S,W,H,c:[[box.E-W/2,box.N-H/2],[box.E-W/2,box.N+H/2],[box.E+W/2,box.N+H/2],[box.E+W/2,box.N-H/2]]};};
+const boxPoly=L.polygon([[0,0]],{pane:'mask',fill:false,color:'#ffd84d',weight:3,dashArray:'9 6',interactive:false});
+const sheetMask=L.polygon([[[0,0]]],{pane:'mask',stroke:false,fillColor:'#081009',fillOpacity:.38,interactive:false});
+const HC=[0,1,2,3].map(()=>L.marker([0,0],{icon:L.divIcon({className:'hdl',iconSize:[20,20]}),draggable:true,keyboard:false,zIndexOffset:2000,title:'Drag to change the scale'}));
+const HM=L.marker([0,0],{icon:L.divIcon({className:'hdl mv',iconSize:[34,34],html:'<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1l3 3h-2v6h6V8l3 3-3 3v-2h-6v6h2l-3 3-3-3h2v-6H4v2l-3-3 3-3v2h6V4H8z" fill="#14211a"/></svg>'}),draggable:true,keyboard:false,zIndexOffset:2001,title:'Drag to move the print box'});
+const placeH=skip=>{foot().c.forEach((c,i)=>{if(HC[i]!==skip)HC[i].setLatLng(fromUTM(c[0],c[1]));});if(HM!==skip)HM.setLatLng(fromUTM(box.E,box.N));};
+let opp=null;
+HC.forEach((h,i)=>{h.on('dragstart',()=>{opp=foot().c[(i+2)%4];}).on('drag',()=>{const ll=h.getLatLng(),p=toUTM(ll.lat,ll.lng),S=sheetLay(),a=S.mapW/S.mapH;
+ const sc=snapSc(Math.max(Math.abs(p[0]-opp[0]),Math.abs(p[1]-opp[1])*a,40)/(S.mapW*.0254)),w=sc*S.mapW*.0254;
+ box={E:opp[0]+(p[0]>=opp[0]?1:-1)*w/2,N:opp[1]+(p[1]>=opp[1]?1:-1)*w/a/2,scale:sc};placeH(h);upd();}).on('dragend',()=>{placeH();upd();save();});});
+let mv0=null;
+HM.on('dragstart',()=>{const ll=HM.getLatLng();mv0={p:toUTM(ll.lat,ll.lng),E:box.E,N:box.N};}).on('drag',()=>{const ll=HM.getLatLng(),p=toUTM(ll.lat,ll.lng);box={E:mv0.E+p[0]-mv0.p[0],N:mv0.N+p[1]-mv0.p[1],scale:box.scale};placeH(HM);upd();}).on('dragend',()=>{placeH();upd();save();});
+const showSel=()=>{const v=$('p-show').checked;for(const l of [boxPoly,sheetMask,HM,...HC])v?l.addTo(map):map.removeLayer(l);};
+
+/* draw a new box: the layout follows the shape you drag */
+let drawing=false,dStart=null,box0=null;const mc=map.getContainer();
+const endDraw=()=>{drawing=false;dStart=null;mc.classList.remove('drawing');mc.style.touchAction='';map.dragging.enable();map.touchZoom.enable();map.doubleClickZoom.enable();$('p-draw').setAttribute('aria-pressed','false');$('p-draw').textContent='Draw a new area';};
+$('p-draw').addEventListener('click',()=>{if(drawing){endDraw();msg('p-msg','');return;}
+ drawing=true;mc.classList.add('drawing');mc.style.touchAction='none';map.dragging.disable();map.touchZoom.disable();map.doubleClickZoom.disable();map.closePopup();
+ $('p-draw').setAttribute('aria-pressed','true');$('p-draw').textContent='Cancel drawing';if(!$('p-show').checked){$('p-show').checked=true;showSel();}
+ msg('p-msg','Drag across the map over the area to print.');
+ if(innerWidth<=760)$('map').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});});
+mc.addEventListener('pointerdown',e=>{if(!drawing||e.target.closest('.leaflet-control'))return;e.preventDefault();e.stopPropagation();dStart=map.mouseEventToLatLng(e);box0={...box,o:$('p-orient').value};try{mc.setPointerCapture(e.pointerId);}catch(x){}},true);
+mc.addEventListener('pointermove',e=>{if(!drawing||!dStart)return;box=fitBox(llC(L.latLngBounds(dStart,map.mouseEventToLatLng(e))),false);placeH();upd();},true);
+mc.addEventListener('pointerup',e=>{if(!drawing||!dStart)return;const b=L.latLngBounds(dStart,map.mouseEventToLatLng(e));drewAt=Date.now();
+ if(hv([b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()])<40){box={E:box0.E,N:box0.N,scale:box0.scale};$('p-orient').value=box0.o;placeH();upd();msg('p-msg','That was too small; drag farther.');dStart=null;return;}
+ box=fitBox(llC(b),false);endDraw();placeH();upd();save();msg('p-msg','');},true);
+$('p-view').addEventListener('click',()=>{box=fitBox(llC(map.getBounds().pad(-.08)),true);if(!$('p-show').checked){$('p-show').checked=true;showSel();}placeH();upd();save();});
+
+const geom=()=>{const f=foot();return {S:f.S,scale:box.scale,Ec:box.E,Nc:box.N,Wm:f.W,Hm:f.H};};
+const syncSc=()=>{const pre=PRESETS.includes(box.scale),c=$('p-sc-c');c.hidden=pre;c.textContent=`1:${num(box.scale)}`;$('p-scale').value=pre?String(box.scale):'custom';};
 const upd=()=>{
- const q=geom(),{Ec,Nc,Wm,Hm}=q,ring=[[Ec-Wm/2,Nc-Hm/2],[Ec-Wm/2,Nc+Hm/2],[Ec+Wm/2,Nc+Hm/2],[Ec+Wm/2,Nc-Hm/2]].map(c=>fromUTM(c[0],c[1]));
- const big=MB.pad(3);sheetMask.setLatLngs([[big.getSouthWest(),big.getNorthWest(),big.getNorthEast(),big.getSouthEast()],ring]);sheetLine.setLatLngs(ring);selRect.setBounds(sel);
- const i=$('p-info');i.classList.toggle('warn',!q.fits);
- i.textContent=`${q.S.nm} ${q.S.land?'landscape':'portrait'} at 1:${num(q.scale)}: the sheet covers ${dimTxt(Wm)} by ${dimTxt(Hm)} on the ground, and 1 cm on paper is ${(q.scale/100).toLocaleString('en-US',{maximumFractionDigits:1})} m.`+(q.fits?'':' The yellow box is bigger than this sheet; choose "Fit the box" or larger paper.');};
+ const f=foot(),ring=f.c.map(c=>fromUTM(c[0],c[1])),big=MB.pad(3);
+ sheetMask.setLatLngs([[big.getSouthWest(),big.getNorthWest(),big.getNorthEast(),big.getSouthEast()],ring]);boxPoly.setLatLngs(ring);syncSc();
+ const ps=printSp(box.scale);
+ $('p-info').textContent=`${f.S.nm} ${f.S.land?'landscape':'portrait'} at 1:${num(box.scale)}: the box prints ${dimTxt(f.W)} by ${dimTxt(f.H)} of ground, and 1 cm on paper is ${(box.scale/100).toLocaleString('en-US',{maximumFractionDigits:1})} m.`+(ps>GS.sp?` At this scale ${GS.sp} m lines would be under 1.5 mm apart, so the sheet draws them every ${ps} m; references keep ${SQ[prec(GS.sp)]} precision.`:'');};
 
 /* ---------- grid settings UI ---------- */
 $('g-sp').value=String(GS.sp);$('g-fmt').value=GS.fmt;$('g-size').value=String(GS.size);$('g-sq').checked=!!GS.sq;
 const exLine=()=>{const s=sayTxt(FE,FN);$('g-ex').innerHTML=`The farm is at <b>${GS.fmt==='ref'||GS.fmt==='short'?'grid ':''}${refTxt(FE,FN)}</b>${s?`, said “${s}”`:''}. Each reference names a ${SQ[prec(GS.sp)]} square${GS.fmt==='short'?'; short references repeat every 10 km':''}.`;};
-const gsChange=()=>{const sp=+$('g-sp').value,rebuild=sp!==GS.sp;GS.sp=sp;GS.fmt=$('g-fmt').value;GS.size=+$('g-size').value;GS.sq=$('g-sq').checked;if(rebuild)buildMinor();exLine();sync();upd();readout(map.getCenter(),false);};
+const gsChange=()=>{GS.sp=+$('g-sp').value;curSp=-1;GS.fmt=$('g-fmt').value;GS.size=+$('g-size').value;GS.sq=$('g-sq').checked;exLine();sync();placeH();upd();readout(map.getCenter(),false);};
 for(const id of ['g-sp','g-fmt','g-size','g-sq'])$(id).addEventListener('change',gsChange);
-const PS=Object.assign({paper:'letter',orient:'a',scale:'fit',photo:'normal',show:true,title:'Hannan Healthy Foods Farm'},saved.ps||{});
-$('p-paper').value=PS.paper;$('p-orient').value=PS.orient;$('p-scale').value=PS.scale;$('p-photo').value=PS.photo;$('p-show').checked=PS.show;$('p-title').value=PS.title;
-for(const id of ['p-paper','p-orient','p-scale','p-photo','p-title'])$(id).addEventListener('change',()=>{upd();save();});
+$('p-scale').addEventListener('change',()=>{const v=$('p-scale').value;if(v!=='custom')box.scale=+v;placeH();upd();save();});
+for(const id of ['p-paper','p-orient'])$(id).addEventListener('change',()=>{placeH();upd();save();});
+for(const id of ['p-ink','p-photo','p-title'])$(id).addEventListener('change',save);
 $('p-show').addEventListener('change',()=>{showSel();save();});
-function save(){try{localStorage.setItem('hannan-map',JSON.stringify({on,dim:+dim.value,gs:GS,sel:[[sel.getSouth(),sel.getWest()],[sel.getNorth(),sel.getEast()]],ps:{paper:$('p-paper').value,orient:$('p-orient').value,scale:$('p-scale').value,photo:$('p-photo').value,show:$('p-show').checked,title:$('p-title').value}}));}catch(e){}}
+function save(){try{localStorage.setItem('hannan-map',JSON.stringify({on,dim:+dim.value,gs:GS,box:{E:box.E,N:box.N,scale:box.scale},ps:{paper:$('p-paper').value,orient:$('p-orient').value,ink:$('p-ink').value,photo:$('p-photo').value,show:$('p-show').checked,title:$('p-title').value}}));}catch(e){}}
 
 /* ---------- the print sheet ---------- */
 const tX=(lon,z)=>Math.floor((lon+180)/360*2**z),tY=(lat,z)=>Math.floor((1-Math.asinh(Math.tan(lat*RAD))/Math.PI)/2*2**z);
@@ -443,7 +453,7 @@ const avail=z=>{const b=z===19?DET:B,c=z-2;return [tX(b.getWest(),c),tX(b.getEas
 const loadImg=async src=>{try{const r=await fetch(src);if(!r.ok)return null;return await createImageBitmap(await r.blob());}catch(e){return await new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;});}};
 async function renderSheet(q){
  try{await document.fonts.ready;}catch(e){}
- const {S,scale,Ec,Nc}=q,P=v=>Math.round(v*DPI),k=DPI/(.0254*scale),u=DPI/96,LM=GS.size,sp=GS.sp,photo=$('p-photo').value,dark=photo!=='normal';
+ const {S,scale,Ec,Nc}=q,P=v=>Math.round(v*DPI),k=DPI/(.0254*scale),u=DPI/96,LM=GS.size,sp=printSp(scale),photo=$('p-photo').value,dark=photo!=='normal',bw=$('p-ink').value!=='color';
  const cv=document.createElement('canvas');cv.width=P(S.W);cv.height=P(S.H);
  const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
  const mx=P(S.mapX),my=P(S.mapY),mw=P(S.mapW),mh=P(S.mapH);
@@ -462,11 +472,23 @@ async function renderSheet(q){
   for(const {im,x,y} of await Promise.all(jobs)){if(!im)continue;const p0=gp(x*1024,y*1024),p1=gp(x*1024+1024,y*1024),p2=gp(x*1024,y*1024+1024);
    g.setTransform((p1[0]-p0[0])/1024,(p1[1]-p0[1])/1024,(p2[0]-p0[0])/1024,(p2[1]-p0[1])/1024,p0[0],p0[1]);g.drawImage(im,0,0,1025,1025);}
   g.setTransform(1,0,0,1,0,0);
-  if(photo==='faded'){g.fillStyle='rgba(255,255,255,.5)';g.fillRect(mx,my,mw,mh);}
+  if(photo==='faded'||bw){g.fillStyle=`rgba(255,255,255,${photo==='faded'?.5:.15})`;g.fillRect(mx,my,mw,mh);}
  }
  const path=pts=>{g.beginPath();pts.forEach((c,i)=>{const p=ll(c[0],c[1]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);});};
+ /* line styles: [colour, width, dash, cap] layers, widths in screen px; black and white tells kinds apart by pattern */
+ const LD=[12,5,2,5],has=k=>KINDS.some(K=>K.k===k);
+ const sty=t=>{const K=KINDS.find(K=>K.k===t)||{w:3};
+  if(bw)return t==='trail'?[['#fff',K.w+3],['#000',K.w]]
+   :t==='member'?[['#fff',K.w+3],['#000',K.w,[8,6],'butt']]
+   :t==='track'?[['#000',K.w+2],['#fff',K.w]]
+   :t==='closed'?[['#fff',5.5,[0,7]],['#000',3,[0,7]]]
+   :t==='bct'?[['#000',12],['#d4d4d4',9]]
+   :dark?[['#222',1.8,LD,'butt']]:[['rgba(0,0,0,.7)',3.8,LD,'butt'],['#fff',1.8,LD,'butt']];
+  return t==='bct'?[['rgba(255,107,138,.72)',9]]:t==='land'?[[dark?'#3d7f2c':'#c4f08c',1.8,[10,7]]]
+   :[['rgba(21,22,15,.75)',K.w+2.5],[K.c,K.w,K.dash?K.dash.split(' ').map(Number):null]];};
+ const ink=(t,draw)=>{for(const [c,w,d,cap] of sty(t)){g.strokeStyle=c;g.lineWidth=w*u;g.setLineDash(d?d.map(v=>v*u):[]);g.lineCap=cap||'round';draw();}g.setLineDash([]);g.lineCap='round';};
  g.lineJoin='round';g.lineCap='round';
- if(on.land){g.setLineDash([10*u,7*u]);g.strokeStyle=dark?'#3d7f2c':'#c4f08c';g.lineWidth=1.8*u;for(const l of D.lands)for(const r of l.outer){path(r);g.stroke();}g.setLineDash([]);}
+ if(on.land)ink('land',()=>{for(const l of D.lands)for(const r of l.outer){path(r);g.stroke();}});
  const seg=(x1,y1,x2,y2,mj)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);
   if(!dark){g.strokeStyle=`rgba(8,12,9,${mj?.5:.38})`;g.lineWidth=mj?5:3;g.stroke();g.strokeStyle=mj?'#fff':'rgba(255,255,255,.92)';g.lineWidth=mj?2.4:1.2;}
   else{g.strokeStyle=mj?'#13241a':'rgba(19,36,26,.62)';g.lineWidth=mj?2.4:1.1;}g.stroke();};
@@ -475,24 +497,24 @@ async function renderSheet(q){
   for(let e=Math.ceil(E0/sp)*sp;e<=E1;e+=sp)if((e%1000===0)===mj){const x=pt(e,0)[0];seg(x,my,x,my+mh,mj);}
   for(let n=Math.ceil(N0/sp)*sp;n<=N1;n+=sp)if((n%1000===0)===mj){const y=pt(0,n)[1];seg(mx,y,mx+mw,y,mj);}}
  g.lineCap='round';
- if(on.bct){g.strokeStyle='rgba(255,107,138,.72)';g.lineWidth=9*u;for(const s of D.bct){path(s);g.stroke();}}
- for(const k of DRAW){const K=KINDS.find(K=>K.k===k);if(!K||!on[k])continue;const ts=D.trails.filter(t=>t.k===k);
-  g.strokeStyle='rgba(21,22,15,.75)';g.lineWidth=(K.w+2.5)*u;for(const t of ts){path(t.g);g.stroke();}
-  g.strokeStyle=K.c;g.lineWidth=K.w*u;if(K.dash)g.setLineDash(K.dash.split(' ').map(v=>v*u));for(const t of ts){path(t.g);g.stroke();}g.setLineDash([]);}
+ if(on.bct)ink('bct',()=>{for(const s of D.bct){path(s);g.stroke();}});
+ for(const k of DRAW){if(!on[k]||!has(k))continue;const ts=D.trails.filter(t=>t.k===k);ink(k,()=>{for(const t of ts){path(t.g);g.stroke();}});}
  const halo=(txt,x,y,font,fill,stroke,align='center',ang=0)=>{g.save();g.translate(x,y);g.rotate(ang);g.font=font;g.textAlign=align;g.textBaseline='middle';g.lineJoin='round';g.strokeStyle=stroke;g.lineWidth=6;g.strokeText(txt,0,0);g.fillStyle=fill;g.fillText(txt,0,0);g.restore();};
  if(GS.sq){const f=`600 ${Math.round(17*LM)}px Barlow`;g.font=f;const tw=g.measureText(`${axis(Ec)} ${axis(Nc)}`).width,spx=sp*k;
   if(spx>=tw+14&&spx>=34*LM)for(let e=Math.floor(E0/sp)*sp;e<E1;e+=sp)for(let n=Math.floor(N0/sp)*sp;n<N1;n+=sp){const [x,y]=pt(e,n);if(x<mx-1||y>my+mh+1||y-12*LM-12*LM<my||x+6+tw>mx+mw)continue;
    halo(`${axis(e)} ${axis(n)}`,x+6,y-12*LM,f,dark?'#13241a':'#fff',dark?'rgba(255,255,255,.9)':'rgba(0,0,0,.72)','left');}}
  if(on.roads)for(const r of D.labels){const a=+r.a*RAD,p=ll(r.p[0],r.p[1]),q2=ll(r.p[0]-Math.sin(a)*.0005,r.p[1]+Math.cos(a)*.0005/Math.cos(r.p[0]*RAD));let ang=Math.atan2(q2[1]-p[1],q2[0]-p[0]);if(ang>Math.PI/2)ang-=Math.PI;if(ang<-Math.PI/2)ang+=Math.PI;
   halo(r.k==='rail'?`${r.n} (railroad)`:r.n,p[0],p[1],'500 22px Barlow','#fff','rgba(0,0,0,.75)','center',ang);}
- if(on.land)for(const l of D.lands)if(l.d>0){const p=labelPt(l);const c=ll(p[0],p[1]);halo(l.n,c[0],c[1],'600 25px "Barlow Semi Condensed"',dark?'#24561a':'#e3fbc8',dark?'rgba(255,255,255,.9)':'rgba(0,0,0,.75)');}
- const fp=ll(F[0],F[1]);g.beginPath();g.arc(fp[0],fp[1],13,0,7);g.fillStyle='#ffc83d';g.fill();g.lineWidth=4;g.strokeStyle='#15160f';g.stroke();
- halo('Hannan Healthy Foods Farm',fp[0]+22,fp[1],'600 28px "Barlow Semi Condensed"',dark?'#13241a':'#fff',dark?'rgba(255,255,255,.95)':'rgba(0,0,0,.8)','left');
+ if(on.land)for(const l of D.lands)if(l.d>0){const p=labelPt(l),c=ll(p[0],p[1]);if(c[0]<mx||c[0]>mx+mw||c[1]<my||c[1]>my+mh)continue;
+  g.font='600 25px "Barlow Semi Condensed"';const hw=g.measureText(l.n).width/2+10;c[0]=Math.min(Math.max(c[0],mx+hw),mx+mw-hw);c[1]=Math.min(Math.max(c[1],my+22),my+mh-22);halo(l.n,c[0],c[1],'600 25px "Barlow Semi Condensed"',dark?(bw?'#111':'#24561a'):(bw?'#fff':'#e3fbc8'),dark?'rgba(255,255,255,.9)':'rgba(0,0,0,.75)');}
+ const fp=ll(F[0],F[1]);g.beginPath();g.arc(fp[0],fp[1],13,0,7);g.fillStyle=bw?'#fff':'#ffc83d';g.fill();g.lineWidth=4;g.strokeStyle=bw?'#000':'#15160f';g.stroke();if(bw){g.beginPath();g.arc(fp[0],fp[1],4.5,0,7);g.fillStyle='#000';g.fill();}
+ g.font='600 28px "Barlow Semi Condensed"';const fl=fp[0]+22+g.measureText('Hannan Healthy Foods Farm').width+8>mx+mw;
+ halo('Hannan Healthy Foods Farm',fl?fp[0]-22:fp[0]+22,fp[1],'600 28px "Barlow Semi Condensed"',dark?'#13241a':'#fff',dark?'rgba(255,255,255,.95)':'rgba(0,0,0,.8)',fl?'right':'left');
  g.restore();
  /* neatline, ticks and edge numbers */
  g.strokeStyle='#111';g.lineWidth=3;g.strokeRect(mx,my,mw,mh);
  const tick=(x1,y1,x2,y2,w)=>{g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
- const fine=10*k>=9?10:50*k>=9&&sp>50?50:sp;
+ const fine=10*k>=9?10:50*k>=9&&sp>50&&sp%50===0?50:sp;
  const tl=v=>v%1000===0?26:v%sp===0?18:v%50===0?11:6;
  for(let e=Math.ceil(E0/fine)*fine;e<=E1;e+=fine){const x=pt(e,0)[0],L_=tl(e),w=e%sp===0?2:1.3;tick(x,my,x,my-L_,w);tick(x,my+mh,x,my+mh+L_,w);}
  for(let n=Math.ceil(N0/fine)*fine;n<=N1;n+=fine){const y=pt(0,n)[1],L_=tl(n),w=n%sp===0?2:1.3;tick(mx,y,mx-L_,y,w);tick(mx+mw,y,mx+mw+L_,y,w);}
@@ -528,28 +550,32 @@ async function renderSheet(q){
  let y2=fy+64;
  if(GS.fmt==='ref'||GS.fmt==='short'){
   y2=wrap(`Read across, then up: take the number of the line to your left from the top or bottom edge, then the line below you from a side edge.`,c2,y2,w2,27,BF);
-  y2=wrap(`${exName} is at ${te} ${tn}: say “${spoken(te)}, ${spoken(tn)}”. Each reference names a ${SQ[prec(sp)]} square.`,c2,y2+4,w2,27,BF);
+  y2=wrap(`${exName} is at ${te} ${tn}: say “${spoken(te)}, ${spoken(tn)}”. Each reference names a ${SQ[prec(GS.sp)]} square${sp>GS.sp?`; lines are drawn every ${sp} m at this scale, so judge the last digit by eye or from the border ticks`:''}.`,c2,y2+4,w2,27,BF);
   y2=wrap(GS.fmt==='short'?'Short references repeat every 10 km, so they only work within this area.':`A GPS set to MGRS shows the same digits: ${mgrs(exE,exN)}.`,c2,y2+4,w2,27,BF,'#444');}
  else{
   y2=wrap(`Read across, then up: the easting of the line to your left from the top or bottom edge, then the northing of the line below you from a side edge.`,c2,y2,w2,27,BF);
   y2=wrap(`${exName} is at ${te} E ${tn} N${GS.fmt==='km'?' (kilometres)':''}. MGRS ${mgrs(exE,exN)}.`,c2,y2+4,w2,27,BF);}
  T('Key',c3,fy+30,HF);
+ const inS=pts=>pts.some(c=>{const q=toUTM(c[0],c[1]);return q[0]>=E0&&q[0]<=E1&&q[1]>=N0&&q[1]<=N1;}),shown=k=>on[k]&&D.trails.some(t=>t.k===k&&inS(t.g));
  const keys=[];
- if(on.trail)keys.push(['line','#ffc83d',null,'Trail, no access limits mapped']);
- if(on.member&&KINDS.find(K=>K.k==='member'))keys.push(['line','#6fd6ff','7 5','Drumlin Farm trail, admission']);
- if(on.bct&&D.bct.length)keys.push(['bct','','','Bay Circuit Trail']);
- if(on.closed&&KINDS.find(K=>K.k==='closed'))keys.push(['line','#ff5a4f','2 6','Closed or private path']);
- if(on.land)keys.push(['land','','','Conservation land']);
- keys.push(['grid','','',`Grid: 1 km bold${sp<1000?`, ${sp} m fine`:''}`]);
+ if(shown('trail'))keys.push(['trail','Trail, no access limits mapped']);
+ if(shown('member'))keys.push(['member','Drumlin Farm trail, admission']);
+ if(shown('track'))keys.push(['track','Woods or farm road']);
+ if(on.bct&&D.bct.some(inS))keys.push(['bct','Bay Circuit Trail']);
+ if(shown('closed'))keys.push(['closed','Closed or private path']);
+ if(on.land&&D.lands.some(l=>l.outer.some(inS)))keys.push(['land','Conservation land']);
+ keys.push(['grid',`Grid: 1 km bold${sp<1000?`, ${sp} m fine`:''}`]);
+ const swBg=photo==='normal'?(bw?'#8a8a8a':'#6c7a70'):photo==='faded'?(bw?'#d4d4d4':'#cdd4cd'):'#fff';
  let y3=fy+62;
- for(const [t,c,d,lab] of keys){const sx=c3,sy=y3-8;g.fillStyle='#6c7a70';g.fillRect(sx,sy-10,56,20);
-  if(t==='line'){g.lineCap='round';g.strokeStyle='#15160f';g.lineWidth=10;g.beginPath();g.moveTo(sx+8,sy);g.lineTo(sx+48,sy);g.stroke();g.strokeStyle=c;g.lineWidth=6;if(d)g.setLineDash(d.split(' ').map(v=>v*u));g.stroke();g.setLineDash([]);}
-  else if(t==='bct'){g.strokeStyle='rgba(255,107,138,.85)';g.lineWidth=16;g.lineCap='round';g.beginPath();g.moveTo(sx+10,sy);g.lineTo(sx+46,sy);g.stroke();}
-  else if(t==='land'){g.setLineDash([9,6]);g.strokeStyle='#c4f08c';g.lineWidth=3;g.strokeRect(sx+6,sy-6,44,12);g.setLineDash([]);}
-  else{g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(sx+20,sy-10);g.lineTo(sx+20,sy+10);g.stroke();g.lineWidth=1.2;g.beginPath();g.moveTo(sx+38,sy-10);g.lineTo(sx+38,sy+10);g.moveTo(sx,sy);g.lineTo(sx+56,sy);g.stroke();}
+ for(const [t,lab] of keys){const sx=c3,sy=y3-8;g.fillStyle=swBg;g.fillRect(sx,sy-10,56,20);if(photo==='none'){g.strokeStyle='#aaa';g.lineWidth=1;g.strokeRect(sx+.5,sy-9.5,55,19);}
+  const ln=(a,b)=>()=>{g.beginPath();g.moveTo(sx+a,sy);g.lineTo(sx+b,sy);g.stroke();};
+  if(t==='land')ink('land',()=>{g.beginPath();g.rect(sx+6,sy-6,44,12);g.stroke();});
+  else if(t==='grid'){g.lineCap='butt';seg(sx+20,sy-10,sx+20,sy+10,true);seg(sx+38,sy-10,sx+38,sy+10,false);seg(sx,sy,sx+56,sy,false);g.lineCap='round';}
+  else{if(t==='bct'){ink('bct',ln(12,44));ink('trail',ln(4,52));}else ink(t,ln(10,46));}
   T(lab,sx+68,y3,BF,'#222');y3+=31;}
  const today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
  wrap(`Photo MassGIS, spring 2025. Trails © OpenStreetMap contributors. Made ${today}.`,c3,y3+8,w3,25,'500 19px Barlow','#555');
+ if(bw){g.save();g.globalCompositeOperation='saturation';g.fillStyle='#888';g.fillRect(0,0,cv.width,cv.height);g.restore();}
  return cv;}
 
 /* ---------- making, previewing and saving ---------- */
@@ -602,7 +628,7 @@ $('all').addEventListener('click',()=>go(B));
 map.fitBounds(L.latLngBounds([[F[0]-.0045,F[1]-.0085],[F[0]+.0045,F[1]+.0085]]));
 map.getContainer().classList.toggle('zlo',map.getZoom()<16);
 setDim();sync();showSel();placeH();upd();exLine();readout(map.getCenter(),false);
-document.fonts&&document.fonts.ready.then(()=>{upd();});
+document.fonts&&document.fonts.ready.then(()=>{placeH();upd();});
 }
 }
 </script>

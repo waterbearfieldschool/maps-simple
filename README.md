@@ -27,10 +27,16 @@ loads Leaflet, jsPDF and fonts from public CDNs, so the viewer needs internet ac
 
 ### Print sheets
 
-1. Drag the yellow box (corners resize, middle handle moves) or press **Draw a new area**.
-2. Choose paper, layout and scale (**Fit the box** picks the scale for you). The white
-   outline shows exactly what will print.
-3. Under **Grid and labels**, set the spacing (1 km to 50 m) and label style:
+1. The yellow box is exactly what prints, grid north up. It keeps the shape of the
+   paper's map area: drag a corner to change the scale, drag the middle handle to move
+   it, or press **Draw a new area** (portrait or landscape follows the shape you drag).
+2. Choose paper and layout; changing either reshapes the box around its centre. Pick a
+   standard scale, or keep the one the box sets.
+   Sheets print in **black and white** by default: greyscale photo, trails as black lines
+   with white edges, Drumlin Farm trails dashed, woods roads as white lines with black
+   edges, the Bay Circuit Trail as a grey band, closed paths dotted, conservation land as
+   a dash-dot outline. Switch **Colour** to *Colour* for a colour printer.
+3. Under **Grid and labels**, set the spacing (1 km to 10 m; on screen and paper the grid steps up to the finest spacing that stays readable) and label style:
    - **Grid ref** `091 973`: same digits as MGRS `19T CG 091 973`, good to 100 m
    - **Short local** `91 73`: drops the 10 km digit; unique only within 10 km
    - **Full metres** `309100 E 4697300 N`
